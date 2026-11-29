@@ -281,11 +281,15 @@ class GuardianAndIndexerTests(unittest.TestCase):
             self.assertEqual(last_compact, 2)
             self.assertEqual(latest_tokens, 12_000)
 
-    def test_rebuild_index_renders_all_21_skills(self) -> None:
+    def test_rebuild_index_renders_all_42_skills(self) -> None:
         rendered = indexer_mod.build_index()
-        self.assertIn("Total indexed skills: 21.", rendered)
+        self.assertIn("Total indexed skills: 42.", rendered)
+        self.assertIn("## web-styles (21)", rendered)
         self.assertIn("`fastapi-pydantic-v2`", rendered)
         self.assertIn("`laravel13-specialist`", rendered)
+        self.assertIn("`frontend-design`", rendered)
+        self.assertIn("`minimal`", rendered)
+        self.assertIn("`neobrutalism`", rendered)
 
 
 if __name__ == "__main__":

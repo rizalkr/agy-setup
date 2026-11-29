@@ -55,7 +55,7 @@ Running with `--preset <PRESET>` will:
 - Back up existing `~/.gemini/GEMINI.md` and `~/GEMINI.md` to `*.bak` (if different) before installing the global rules and conditional `graphify` workspace rule.
 - Install Context Guardian (`~/.gemini/config/hooks.json`, `context-guardian.py`, and `preset.json`) configured for `<PRESET>`.
 - Install `core-skills` (`skill-router`, `graphify` fast-path, `find-skills`, `lean-code`, `read-only-agent`, `security-audit`) into `~/.gemini/config/skills/` while preserving any custom user skills (pass `--prune-skills` only if full non-core cleanup is requested).
-- Install the 21 categorized domain skills into `~/.gemini/skill-library/` and register `agy-index-skills`.
+- Install the 42 categorized domain skills into `~/.gemini/skill-library/` and register `agy-index-skills`.
 - Safely merge `<PRESET>`'s Orchestrator model combo (skipped when `--no-orchestrator` is passed) into `~/.gemini/antigravity-cli/settings.json` while preserving existing `permissions`, `trustedWorkspaces`, and UX preferences (`colorScheme`, `vimInsertFirst`, `agentMode`, `artifactReviewPolicy`, `showThinking`).
 - Merge the `graphify` BeforeTool hook into `~/.gemini/settings.json` if `graphify` is installed, disable `datacloud_telemetry` in `~/.gemini/config/config.json` if present, and remove legacy `~/.gemini/skills/` duplicates without touching `~/.agents/skills/`.
 

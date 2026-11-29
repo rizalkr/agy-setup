@@ -8,6 +8,7 @@ Store downloaded domain skills here organized by category so the global `skill-r
 ~/.gemini/skill-library/
 ├── backend/       # Laravel, PHP, Node.js, Go, Python APIs
 ├── frontend/      # React, Next.js, Vue, Tailwind, UI/UX
+├── web-styles/    # Web design aesthetics, 3D/motion, typography, UI audit
 ├── database/      # MySQL, PostgreSQL, Supabase, migrations, indexing
 ├── testing/       # Playwright, Pest, PHPUnit, Jest, Vitest, E2E
 ├── devops/        # Docker, CI/CD, Linux, Nginx, deployment

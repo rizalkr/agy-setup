@@ -1,6 +1,6 @@
 # Antigravity (AGY) Token-Optimized CLI & IDE Setup
 
-A portable, token-disciplined configuration for **Google Antigravity (CLI, App, and IDE)** across **Windows, macOS, and Linux** featuring configurable Orchestrator Mode presets, pruned MCP tool schemas, Progressive Disclosure skills, Context Guardian auto-compact advisor, and a **Global Skill Router** backed by a categorized **21-skill library**.
+A portable, token-disciplined configuration for **Google Antigravity (CLI, App, and IDE)** across **Windows, macOS, and Linux** featuring configurable Orchestrator Mode presets, pruned MCP tool schemas, Progressive Disclosure skills, Context Guardian auto-compact advisor, and a **Global Skill Router** backed by a categorized **42-skill library**.
 
 ## Setup Presets (Choose Your Token vs. Quality Combo)
 
@@ -28,7 +28,7 @@ Pick the profile that matches your task, model family (**Argon**, **Neon**, or *
 3. **Global Rules (`GEMINI.md`)**:
    - Enforces targeted line-range reads (`StartLine`/`EndLine`), batched parallel tool calls, subagent delegation (`research`) for noisy exploration, `.ipynb` raw-read guard (preventing base64/output bloat), concise responses, lean-code guardrails, and automatic skill routing.
    - Integrates `graphify` (`~/GEMINI.md`) to query codebase knowledge graphs before raw file reads.
-4. **Global Skill Router + Categorized Skill Library (21 Skills)**:
+4. **Global Skill Router + Categorized Skill Library (42 Skills)**:
    - Only `skill-router` (plus 5 core skills: `graphify`, `find-skills`, `lean-code`, `read-only-agent`, `security-audit`) is registered globally in `~/.gemini/config/skills/`.
    - Domain skills live in `~/.gemini/skill-library/<category>/<skill>/SKILL.md`, indexed into `INDEX.md` via `agy-index-skills`.
    - `graphify/SKILL.md` (~2.2 KB fast-path + `references/full-pipeline.md`) and `security-audit/SKILL.md` (~10 KB guidance fast-path + `FULL-AUDIT-SETUP.md`) use Progressive Disclosure.
@@ -39,14 +39,15 @@ Pick the profile that matches your task, model family (**Argon**, **Neon**, or *
    - Supports `AGY_CLI_AUTO_COMPACT_OVERRIDE` (e.g., `80%`, `800K`) for CLI-native auto-compaction tuning alongside Context Guardian.
    - Sets `"showThinking": false` by default (toggle live thinking with `/thinking`), and preserves user-global `~/.agents/skills` discovery while keeping `~/.gemini/config/skills/` clean.
 
-## Skill Library Catalog (21 Starter Skills Across 7 Categories)
+## Skill Library Catalog (42 Starter Skills Across 8 Categories)
 
-> This library is an **opinionated starter bundle** tailored around Next.js/React, Tailwind/shadcn, Laravel, FastAPI, Python/ML, and Supabase/Drizzle. Because `skill-router` loads skills on demand from `INDEX.md`, unused skills add zero prompt bloat—and you can freely add or remove category folders and re-run `agy-index-skills`.
+> This library is an **opinionated starter bundle** tailored around Next.js/React, Tailwind/shadcn, web design styles, Laravel, FastAPI, Python/ML, and Supabase/Drizzle. Because `skill-router` loads skills on demand from `INDEX.md`, unused skills add zero prompt bloat—and you can freely add or remove category folders and re-run `agy-index-skills`.
 
 | Category | Skills |
 | :--- | :--- |
 | `backend` | `fastapi-pydantic-v2`, `laravel13-specialist`, `saas-multitenant-highperf-api` |
 | `frontend` | `nextjs-react19-best-practices`, `tailwind-v4-shadcn-ui`, `high-end-visual-taste`, `saas-dashboard-ux`, `design-system-microinteractions` |
+| `web-styles` | `animation-vocabulary`, `bento`, `better-typography`, `claymorphism`, `dark-mode-design`, `editorial`, `flat`, `frontend-design`, `futuristic`, `glassmorphism`, `gsap-scrolltrigger`, `impeccable`, `material-3`, `minimal`, `neobrutalism`, `neumorphism`, `retro`, `threejs-fundamentals`, `ui-ux-pro-max`, `vintage`, `web-design-guidelines` |
 | `database` | `drizzle-orm-postgres`, `supabase-ssr-rls` |
 | `testing` | `playwright-e2e-rbac`, `vitest-rtl-testing`, `laravel-phpunit-tdd` |
 | `devops` | `docker-compose-cicd-cloud` |

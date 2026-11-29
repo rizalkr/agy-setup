@@ -7,7 +7,7 @@
 - Delegate broad codebase exploration, multi-file searches, or noisy log analysis to the `research` subagent so intermediate search output stays out of the main context window.
 - Never read raw large `.ipynb` files directly with `read_file` (base64/output bloat); inspect source cells via a one-line Python filter or load `colab-jupyter-notebooks` first.
 - Keep responses concise and direct; do not repeat full code blocks in chat responses after applying edits.
-- Before implementing domain-specific tasks (backend, frontend, database, testing, devops, data-ai, docs-office), check ~/.gemini/skill-library/INDEX.md (run ~/.gemini/skill-library/rebuild-index.py if newly added skills are not listed) and load only the relevant SKILL.md.
+- Before implementing domain-specific tasks (backend, frontend, web-styles, database, testing, devops, data-ai, docs-office), check ~/.gemini/skill-library/INDEX.md (run ~/.gemini/skill-library/rebuild-index.py if newly added skills are not listed) and load only the relevant SKILL.md.
 
 ## Lean Code Discipline
 - Follow the reuse ladder before writing new code: existing repo utilities/patterns -> standard library/platform features -> installed dependencies -> minimal readable new code (never add dependencies for trivial helpers).
