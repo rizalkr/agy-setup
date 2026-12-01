@@ -4,9 +4,12 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
+import os
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -25,6 +28,7 @@ install_mod = load_module("agy_install", "install.py")
 sync_mod = load_module("agy_sync", "sync.py")
 guardian_mod = load_module("agy_guardian", "hooks/context-guardian.py")
 indexer_mod = load_module("agy_indexer", "skill-library/rebuild-index.py")
+token_stats_mod = load_module("agy_token_stats", "agy-token-stats.py")
 
 
 class InstallTests(unittest.TestCase):
@@ -190,6 +194,21 @@ class InstallTests(unittest.TestCase):
                 before_tool[0]["hooks"][0]["command"], f'"{spaced_bin}" hook-guard gemini'
             )
 
+    def test_install_wires_token_stats_command(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            install_mod.install_setup(argv=[], home_dir=home, repo_dir=REPO_ROOT)
+
+            installed_script = home / ".gemini/bin/agy-token-stats.py"
+            self.assertTrue(installed_script.is_file())
+            if os.name == "nt":
+                self.assertTrue((home / ".local/bin/agy-token-stats.cmd").is_file())
+                self.assertTrue((home / ".local/bin/agy-token-stats.ps1").is_file())
+            else:
+                launcher = home / ".local/bin/agy-token-stats"
+                self.assertTrue(launcher.is_symlink())
+                self.assertEqual(launcher.resolve(), installed_script.resolve())
+
 
 class SyncTests(unittest.TestCase):
     def test_sync_normalizes_hooks_json_and_preserves_custom_skills(self) -> None:
@@ -290,6 +309,165 @@ class GuardianAndIndexerTests(unittest.TestCase):
         self.assertIn("`frontend-design`", rendered)
         self.assertIn("`minimal`", rendered)
         self.assertIn("`neobrutalism`", rendered)
+
+
+class TokenStatsTests(unittest.TestCase):
+    @staticmethod
+    def _write_transcript(home: Path, env: str, cid: str, lines: list[str]) -> None:
+        subdir = "antigravity-cli" if env == "cli" else "antigravity"
+        target = home / ".gemini" / subdir / "brain" / cid / ".system_generated/logs/transcript.jsonl"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def test_load_and_summarize_handles_cli_ide_dedup_malformed_and_cache_bust(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            # CLI session with malformed line, guardian warnings, /compact, same-model + model-switch bust
+            self._write_transcript(
+                home,
+                "cli",
+                "sess-1",
+                [
+                    json.dumps({"type": "USER_INPUT", "created_at": "2026-11-20T09:00:00", "content": "hi"}),
+                    "{not valid json",
+                    json.dumps({
+                        "type": "PLANNER_RESPONSE",
+                        "created_at": "2026-11-20T09:00:05",
+                        "model": "model-a",
+                        "input_tokens": 10_000,
+                        "cache_read_tokens": 0,
+                        "output_tokens": 500,
+                    }),
+                    json.dumps({
+                        "type": "PLANNER_RESPONSE",
+                        "created_at": "2026-11-20T09:00:10",
+                        "model": "model-a",
+                        "input_tokens": 2_000,
+                        "cache_read_tokens": 10_000,
+                        "output_tokens": 300,
+                    }),
+                    json.dumps({"type": "GENERIC", "content": "[CONTEXT_GUARDIAN: YELLOW ZONE]"}),
+                    json.dumps({"type": "GENERIC", "content": "[CONTEXT_GUARDIAN: RED ZONE]"}),
+                    json.dumps({"type": "USER_INPUT", "created_at": "2026-11-20T09:01:00", "content": "/compact keep"}),
+                    json.dumps({
+                        "type": "PLANNER_RESPONSE",
+                        "created_at": "2026-11-20T09:01:05",
+                        "model": "model-b",
+                        "input_tokens": 25_000,
+                        "cache_read_tokens": 0,
+                        "output_tokens": 200,
+                    }),
+                ],
+            )
+            # Duplicate cid in IDE should be ignored when env='all'
+            self._write_transcript(
+                home,
+                "ide",
+                "sess-1",
+                [
+                    json.dumps({"type": "USER_INPUT", "created_at": "2026-11-20T09:00:00", "content": "dup"}),
+                    json.dumps({
+                        "type": "PLANNER_RESPONSE",
+                        "created_at": "2026-11-20T09:00:01",
+                        "model": "model-dup",
+                        "input_tokens": 99_999,
+                        "cache_read_tokens": 0,
+                        "output_tokens": 999,
+                    }),
+                ],
+            )
+            # Distinct IDE session
+            self._write_transcript(
+                home,
+                "ide",
+                "sess-2",
+                [
+                    json.dumps({"type": "USER_INPUT", "created_at": "2026-11-25T10:00:00", "content": "check"}),
+                    json.dumps({
+                        "type": "PLANNER_RESPONSE",
+                        "created_at": "2026-11-25T10:00:05",
+                        "model": "model-a",
+                        "input_tokens": 8_000,
+                        "cache_read_tokens": 0,
+                        "output_tokens": 400,
+                    }),
+                ],
+            )
+
+            sessions = token_stats_mod.load_sessions(home, env_filter="all")
+            self.assertEqual(len(sessions), 2)
+            self.assertEqual([s["cid"] for s in sessions], ["sess-1", "sess-2"])
+
+            summary = token_stats_mod.summarize_sessions(sessions)
+            self.assertEqual(summary["sessions"], 2)
+            self.assertEqual(summary["active_days"], 2)
+            self.assertEqual(summary["user_turns"], 3)
+            self.assertEqual(summary["llm_calls"], 4)
+            self.assertEqual(summary["new_in"], 45_000)
+            self.assertEqual(summary["cache_read"], 10_000)
+            self.assertEqual(summary["total_in"], 55_000)
+            self.assertEqual(summary["output"], 1_400)
+            self.assertEqual(summary["max_peak_ctx"], 25_000)
+            self.assertEqual(summary["guardian_yellow"], 1)
+            self.assertEqual(summary["guardian_red"], 1)
+            self.assertEqual(summary["compacts"], 1)
+            self.assertEqual(summary["same_model_bust_pct"], 0.0)
+            self.assertEqual(summary["same_model_new_in_per_call"], 2_000.0)
+            self.assertEqual(summary["switch_calls"], 1)
+            self.assertEqual(summary["switch_bust_pct"], 100.0)
+            self.assertEqual(summary["switch_new_in_per_call"], 25_000.0)
+
+    def test_daily_weekly_compare_and_json_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            self._write_transcript(
+                home,
+                "cli",
+                "before-1",
+                [
+                    json.dumps({"type": "USER_INPUT", "created_at": "2026-11-20T10:00:00", "content": "q1"}),
+                    json.dumps({
+                        "type": "PLANNER_RESPONSE",
+                        "created_at": "2026-11-20T10:00:02",
+                        "model": "m1",
+                        "input_tokens": 20_000,
+                        "cache_read_tokens": 80_000,
+                        "output_tokens": 1_000,
+                    }),
+                ],
+            )
+            self._write_transcript(
+                home,
+                "cli",
+                "after-1",
+                [
+                    json.dumps({"type": "USER_INPUT", "created_at": "2026-11-24T10:00:00", "content": "q2"}),
+                    json.dumps({
+                        "type": "PLANNER_RESPONSE",
+                        "created_at": "2026-11-24T10:00:02",
+                        "model": "m1",
+                        "input_tokens": 10_000,
+                        "cache_read_tokens": 40_000,
+                        "output_tokens": 1_000,
+                    }),
+                ],
+            )
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = token_stats_mod.main([
+                    "--home", str(home),
+                    "--period", "weekly",
+                    "--compare", "2026-11-23T08:27",
+                    "--json",
+                ])
+            self.assertEqual(rc, 0)
+            payload = json.loads(buf.getvalue())
+            self.assertEqual(len(payload["periods"]), 2)
+            self.assertEqual([p["period"] for p in payload["periods"]], ["2026-W47", "2026-W48"])
+            self.assertEqual(payload["comparison"]["before"]["total_in_per_turn"], 100_000.0)
+            self.assertEqual(payload["comparison"]["after"]["total_in_per_turn"], 50_000.0)
+            self.assertEqual(payload["comparison"]["deltas_pct"]["total_in_per_turn"], -50.0)
 
 
 if __name__ == "__main__":

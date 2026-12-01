@@ -95,26 +95,31 @@ def ensure_empty_mcp(path: Path) -> None:
         path.write_text(json.dumps({"mcpServers": {}}, indent=2) + "\n", encoding="utf-8")
 
 
-def install_indexer_command(local_bin: Path, rebuild_script: Path) -> None:
-    """Install agy-index-skills command for POSIX (symlink) or Windows (.cmd/.ps1)."""
+def install_cli_command(local_bin: Path, command_name: str, script_path: Path) -> None:
+    """Install a global CLI command launcher for POSIX (symlink) or Windows (.cmd/.ps1)."""
     local_bin.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
-        cmd_wrapper = local_bin / "agy-index-skills.cmd"
-        ps1_wrapper = local_bin / "agy-index-skills.ps1"
+        cmd_wrapper = local_bin / f"{command_name}.cmd"
+        ps1_wrapper = local_bin / f"{command_name}.ps1"
         cmd_wrapper.write_text(
-            f'@echo off\r\n"{sys.executable}" "{rebuild_script}" %*\r\n',
+            f'@echo off\r\n"{sys.executable}" "{script_path}" %*\r\n',
             encoding="utf-8",
         )
         ps1_wrapper.write_text(
-            f'& "{sys.executable}" "{rebuild_script}" @args\r\n',
+            f'& "{sys.executable}" "{script_path}" @args\r\n',
             encoding="utf-8",
         )
     else:
-        rebuild_script.chmod(0o755)
-        link_path = local_bin / "agy-index-skills"
+        script_path.chmod(0o755)
+        link_path = local_bin / command_name
         if link_path.is_symlink() or link_path.exists():
             link_path.unlink()
-        link_path.symlink_to(rebuild_script)
+        link_path.symlink_to(script_path)
+
+
+def install_indexer_command(local_bin: Path, rebuild_script: Path) -> None:
+    """Install agy-index-skills command for POSIX (symlink) or Windows (.cmd/.ps1)."""
+    install_cli_command(local_bin, "agy-index-skills", rebuild_script)
 
 
 def find_graphify_binary(home_dir: Path, local_bin: Path) -> str | None:
@@ -348,6 +353,7 @@ def install_setup(
         gemini_dir / "config/hooks",
         gemini_dir / "antigravity",
         gemini_dir / "antigravity-cli",
+        gemini_dir / "bin",
         gemini_dir / "skill-library",
         local_bin,
     ):
@@ -393,6 +399,12 @@ def install_setup(
 
     rebuild_script = gemini_dir / "skill-library/rebuild-index.py"
     install_indexer_command(local_bin, rebuild_script)
+
+    stats_src = resolved_repo / "agy-token-stats.py"
+    if stats_src.is_file():
+        stats_dst = gemini_dir / "bin/agy-token-stats.py"
+        shutil.copy2(stats_src, stats_dst)
+        install_cli_command(local_bin, "agy-token-stats", stats_dst)
 
     if args.apply_settings:
         apply_settings_merge(

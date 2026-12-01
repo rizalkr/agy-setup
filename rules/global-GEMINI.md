@@ -4,6 +4,8 @@
 ## Token Efficiency & Context Discipline
 - Read targeted line ranges (`StartLine`/`EndLine`) rather than entire large files once relevant lines are identified.
 - Batch all independent file reads, searches, and edits in a single turn to avoid re-sending conversation history across extra turns.
+- Avoid accidental background-task cache evictions: use `WaitMsBeforeAsync: 10000` for normal commands (including git, linters, quick tests, and CLI helpers) so they finish synchronously without triggering an async wakeup, and chain related verification commands (e.g., `typecheck && lint && build`) into a single `run_command` call instead of multiple separate background tasks.
+- Avoid running long async build/test cycles or switching task scope at heavy context (>100k tokens); prefer `/compact` first so any cache rebuild stays small.
 - Delegate broad codebase exploration, multi-file searches, or noisy log analysis to the `research` subagent so intermediate search output stays out of the main context window.
 - Never read raw large `.ipynb` files directly with `read_file` (base64/output bloat); inspect source cells via a one-line Python filter or load `colab-jupyter-notebooks` first.
 - Keep responses concise and direct; do not repeat full code blocks in chat responses after applying edits.

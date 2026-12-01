@@ -27,6 +27,7 @@ Pick the profile that matches your task, model family (**Argon**, **Neon**, or *
    - Project-specific MCP servers (such as Supabase, Wordcraft, or Jupyter) belong inside `<project>/.agents/mcp_config.json` (see `settings/mcp_templates.example.json`).
 3. **Global Rules (`GEMINI.md`)**:
    - Enforces targeted line-range reads (`StartLine`/`EndLine`), batched parallel tool calls, subagent delegation (`research`) for noisy exploration, `.ipynb` raw-read guard (preventing base64/output bloat), concise responses, lean-code guardrails, and automatic skill routing.
+   - Enforces **Cache Hygiene**: uses synchronous waits (`WaitMsBeforeAsync: 10000`) and chained verification commands to prevent accidental background-task cache evictions, and prefers `/compact` before heavy async builds or task switches above `100k` tokens.
    - Integrates `graphify` (`~/GEMINI.md`) to query codebase knowledge graphs before raw file reads.
 4. **Global Skill Router + Categorized Skill Library (42 Skills)**:
    - Only `skill-router` (plus 5 core skills: `graphify`, `find-skills`, `lean-code`, `read-only-agent`, `security-audit`) is registered globally in `~/.gemini/config/skills/`.
@@ -38,6 +39,8 @@ Pick the profile that matches your task, model family (**Argon**, **Neon**, or *
 6. **Antigravity CLI v1.5.15–1.5.16 Compatibility**:
    - Supports `AGY_CLI_AUTO_COMPACT_OVERRIDE` (e.g., `80%`, `800K`) for CLI-native auto-compaction tuning alongside Context Guardian.
    - Sets `"showThinking": false` by default (toggle live thinking with `/thinking`), and preserves user-global `~/.agents/skills` discovery while keeping `~/.gemini/config/skills/` clean.
+7. **Token Usage Analytics (`agy-token-stats`)**:
+   - Zero-dependency Python CLI installed globally to track daily/weekly token usage, cache hit rates, Context Guardian triggers, `/compact` frequency, and before/after savings directly from local CLI & IDE `transcript.jsonl` logs.
 
 ## Skill Library Catalog (42 Starter Skills Across 8 Categories)
 
@@ -135,6 +138,36 @@ You can switch between Argon (`1`–`3`), Neon (`4`–`6`), and Carbon (`7`–`9
 ### Optional Templates
 - `settings/mcp_templates.example.json` -> copy individual servers (Supabase, Wordcraft, or Jupyter) into `<project>/.agents/mcp_config.json`
 - `rules/personal.example.md` -> optional personal preferences (e.g., no-emoticons or conversation language rules) you can append to `~/.gemini/GEMINI.md`
+
+## Token Usage Analytics (`agy-token-stats`)
+
+Monitor token usage, cache hit rate, Context Guardian triggers, `/compact` activity, and before/after savings directly from local Antigravity CLI and IDE `transcript.jsonl` logs:
+
+```bash
+agy-token-stats                                        # Last 14 days daily breakdown
+agy-token-stats --period weekly                        # Weekly breakdown across all history
+agy-token-stats --since 2026-11-18 --compare 2026-11-23T08:27  # Before vs After comparison
+agy-token-stats --env cli --json                       # CLI-only JSON output
+```
+
+### Measured Before vs. After Benchmark
+
+Apple-to-apple comparison across **168 Gemini 4 sessions** (`agy-token-stats --since 2026-11-18 --compare 2026-11-23T08:27`, covering Nov 18–23 08:26 before setup vs. Nov 23 08:27–Dec 1 after setup):
+
+| Metric | Before Setup | After Setup | Delta |
+| :--- | ---: | ---: | ---: |
+| Daily turns / day | 49.3 | 72.4 | +46.8% |
+| Total input / turn | 1.58M | 954.8k | **-39.5%** |
+| New input (uncached) / turn | 194.1k | 135.2k | **-30.3%** |
+| Same-model new input / call | 17.8k | 10.5k | **-41.0%** |
+| Effective cost proxy / turn (`1*NewIn + 0.1*Cache + 4*Out`) | 374.3k | 268.3k | **-28.3%** (~242k / -35% post-`lean-code`) |
+| Total input / day | 77.85M | 69.17M | **-11.2%** (with +46.8% more turns) |
+| Sessions >400k peak context | 6 (max 644.7k) | 1 (max 465.5k) | **-83.3%** |
+| `/compact` usage | 5 | 66 | +1220.0% |
+
+**Observed Trade-offs & Cache Hygiene**:
+- **Orchestrator model handoffs**: Cache hit dipped slightly (`87.7%` -> `85.8%`) mainly because KV-cache is not shared across different models (`Neon` <-> `Hydrogen`). Use a single model (`--no-orchestrator`) for short iterative chats, and reserve Orchestrator mode for larger multi-step plan-execute tasks.
+- **Background-task wakeups**: Async `run_command` notifications when a command exceeds `WaitMsBeforeAsync` reset conversation KV-cache; `rules/global-GEMINI.md` now enforces `WaitMsBeforeAsync: 10000` and chained verification commands to prevent avoidable cache evictions.
 
 ## Adding New Skills & Syncing
 
