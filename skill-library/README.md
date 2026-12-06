@@ -11,6 +11,7 @@ Store downloaded domain skills here organized by category so the global `skill-r
 ├── web-styles/    # Web design aesthetics, 3D/motion, typography, UI audit
 ├── database/      # MySQL, PostgreSQL, Supabase, migrations, indexing
 ├── testing/       # Playwright, Pest, PHPUnit, Jest, Vitest, E2E
+├── security/      # Security audits, vulnerability reviews, threat hunting
 ├── devops/        # Docker, CI/CD, Linux, Nginx, deployment
 ├── data-ai/       # Scraping, ETL, ML, analytics, prompts
 └── docs-office/   # Word, PDF, Excel, technical writing, copywriting

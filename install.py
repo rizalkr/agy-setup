@@ -17,7 +17,6 @@ CORE_SKILLS = (
     "graphify",
     "lean-code",
     "read-only-agent",
-    "security-audit",
     "skill-router",
 )
 
@@ -276,12 +275,17 @@ def apply_settings_merge(
             config_target.write_text(json.dumps(config_data, indent=2) + "\n", encoding="utf-8")
 
     canonical_skills = home_dir / ".gemini/config/skills"
+    library_security_audit = home_dir / ".gemini/skill-library/security/security-audit"
+    stale_security_audit = canonical_skills / "security-audit"
+    if stale_security_audit.is_dir() and library_security_audit.is_dir():
+        shutil.rmtree(stale_security_audit)
+
     duplicates = [
-        home_dir / ".gemini/skills/graphify",
-        home_dir / ".gemini/skills/security-audit",
+        (home_dir / ".gemini/skills/graphify", canonical_skills / "graphify"),
+        (home_dir / ".gemini/skills/security-audit", library_security_audit),
     ]
-    for dup in duplicates:
-        if dup.is_dir() and (canonical_skills / dup.name).is_dir():
+    for dup, replacement in duplicates:
+        if dup.is_dir() and replacement.is_dir():
             shutil.rmtree(dup)
 
     legacy_skills_dir = home_dir / ".gemini/skills"

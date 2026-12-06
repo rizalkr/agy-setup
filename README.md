@@ -1,6 +1,6 @@
 # Antigravity (AGY) Token-Optimized CLI & IDE Setup
 
-A portable, token-disciplined configuration for **Google Antigravity (CLI, App, and IDE)** across **Windows, macOS, and Linux** featuring configurable Orchestrator Mode presets, pruned MCP tool schemas, Progressive Disclosure skills, Context Guardian auto-compact advisor, and a **Global Skill Router** backed by a categorized **42-skill library**.
+A portable, token-disciplined configuration for **Google Antigravity (CLI, App, and IDE)** across **Windows, macOS, and Linux** featuring configurable Orchestrator Mode presets, pruned MCP tool schemas, Progressive Disclosure skills, Context Guardian auto-compact advisor, and a **Global Skill Router** backed by a categorized **64-skill library**.
 
 ## Setup Presets (Choose Your Token vs. Quality Combo)
 
@@ -29,10 +29,10 @@ Pick the profile that matches your task, model family (**Argon**, **Neon**, or *
    - Enforces targeted line-range reads (`StartLine`/`EndLine`), batched parallel tool calls, subagent delegation (`research`) for noisy exploration, `.ipynb` raw-read guard (preventing base64/output bloat), concise responses, lean-code guardrails, and automatic skill routing.
    - Enforces **Cache Hygiene**: uses synchronous waits (`WaitMsBeforeAsync: 10000`) and chained verification commands to prevent accidental background-task cache evictions, and prefers `/compact` before heavy async builds or task switches above `100k` tokens.
    - Integrates `graphify` (`~/GEMINI.md`) to query codebase knowledge graphs before raw file reads.
-4. **Global Skill Router + Categorized Skill Library (42 Skills)**:
-   - Only `skill-router` (plus 5 core skills: `graphify`, `find-skills`, `lean-code`, `read-only-agent`, `security-audit`) is registered globally in `~/.gemini/config/skills/`.
-   - Domain skills live in `~/.gemini/skill-library/<category>/<skill>/SKILL.md`, indexed into `INDEX.md` via `agy-index-skills`.
-   - `graphify/SKILL.md` (~2.2 KB fast-path + `references/full-pipeline.md`) and `security-audit/SKILL.md` (~10 KB guidance fast-path + `FULL-AUDIT-SETUP.md`) use Progressive Disclosure.
+4. **Global Skill Router + Categorized Skill Library (64 Skills)**:
+   - Only `skill-router` (plus 4 core skills: `graphify`, `find-skills`, `lean-code`, `read-only-agent`) is registered globally in `~/.gemini/config/skills/`.
+   - Domain skills (including `security-audit`) live in `~/.gemini/skill-library/<category>/<skill>/SKILL.md`, indexed into `INDEX.md` via `agy-index-skills`.
+   - `graphify/SKILL.md` (~2.2 KB fast-path + `references/full-pipeline.md`) and `security/security-audit/SKILL.md` (~10 KB guidance fast-path + `FULL-AUDIT-SETUP.md`) use Progressive Disclosure.
 5. **Context Guardian (`PreInvocation` Auto-Compact Advisor)**:
    - Monitors step count and active tokens (`input_tokens + cache_read_tokens`) using your selected preset thresholds in `~/.gemini/config/hooks/preset.json`, with cooldown and automatic reset after `/compact`.
    - Enforces **Never Compact Mid-Task**: warns against compacting mid-fix, generates copy-paste `/compact <context + next step>` commands after milestones, and provides New Session Handoff prompts when tasks finish or reach the Red Zone.
@@ -42,20 +42,22 @@ Pick the profile that matches your task, model family (**Argon**, **Neon**, or *
 7. **Token Usage Analytics (`agy-token-stats`)**:
    - Zero-dependency Python CLI installed globally to track daily/weekly token usage, cache hit rates, Context Guardian triggers, `/compact` frequency, and before/after savings directly from local CLI & IDE `transcript.jsonl` logs.
 
-## Skill Library Catalog (42 Starter Skills Across 8 Categories)
+## Skill Library Catalog (64 Starter Skills Across 10 Categories)
 
-> This library is an **opinionated starter bundle** tailored around Next.js/React, Tailwind/shadcn, web design styles, Laravel, FastAPI, Python/ML, and Supabase/Drizzle. Because `skill-router` loads skills on demand from `INDEX.md`, unused skills add zero prompt bloat—and you can freely add or remove category folders and re-run `agy-index-skills`.
+> This library is an **opinionated starter bundle** tailored around Next.js/React, Tailwind/shadcn, web design styles, programmatic motion graphics/video, Laravel, FastAPI, Python/ML, security audits, copywriting, and Supabase/Drizzle. Because `skill-router` loads skills on demand from `INDEX.md`, unused skills add zero prompt bloat—and you can freely add or remove category folders and re-run `agy-index-skills`.
 
 | Category | Skills |
 | :--- | :--- |
 | `backend` | `fastapi-pydantic-v2`, `laravel13-specialist`, `saas-multitenant-highperf-api` |
 | `frontend` | `nextjs-react19-best-practices`, `tailwind-v4-shadcn-ui`, `high-end-visual-taste`, `saas-dashboard-ux`, `design-system-microinteractions` |
-| `web-styles` | `animation-vocabulary`, `bento`, `better-typography`, `claymorphism`, `dark-mode-design`, `editorial`, `flat`, `frontend-design`, `futuristic`, `glassmorphism`, `gsap-scrolltrigger`, `impeccable`, `material-3`, `minimal`, `neobrutalism`, `neumorphism`, `retro`, `threejs-fundamentals`, `ui-ux-pro-max`, `vintage`, `web-design-guidelines` |
+| `web-styles` | `animation-vocabulary`, `bento`, `better-typography`, `canvas-design`, `claymorphism`, `dark-mode-design`, `editorial`, `flat`, `frontend-design`, `futuristic`, `glassmorphism`, `gsap-scrolltrigger`, `impeccable`, `marketplace-anti-slop-studio`, `material-3`, `minimal`, `neobrutalism`, `neumorphism`, `retro`, `threejs-fundamentals`, `ui-ux-pro-max`, `vintage`, `web-design-guidelines` |
+| `motion-video` | `ad-creative-video`, `animation-principles`, `beat-sync-editing`, `caption-animation`, `diagram-animation`, `explainer-video`, `kinetic-typography`, `launch-video`, `lower-thirds`, `motion-art-direction`, `playwright-recording`, `remotion-best-practices`, `remotion-video`, `short-form-video`, `shot-composition`, `video-shotcraft` |
 | `database` | `drizzle-orm-postgres`, `supabase-ssr-rls` |
 | `testing` | `playwright-e2e-rbac`, `vitest-rtl-testing`, `laravel-phpunit-tdd` |
+| `security` | `security-audit` |
 | `devops` | `docker-compose-cicd-cloud` |
-| `data-ai` | `colab-jupyter-notebooks`, `python-data-ml-scraping`, `python-modern-workflow`, `rag-llm-agents-embeddings`, `reverse-engineering-appsec` |
-| `docs-office` | `office-docs-guidebook-automation`, `copywriting` |
+| `data-ai` | `colab-jupyter-notebooks`, `colab-rclone-hybrid`, `python-data-ml-scraping`, `python-modern-workflow`, `rag-llm-agents-embeddings`, `reverse-engineering-appsec` |
+| `docs-office` | `conversion-copywriting`, `copy-editing`, `copywriting`, `office-docs-guidebook-automation` |
 
 ## Quick Setup with Agent CLI (Zero Manual Config)
 

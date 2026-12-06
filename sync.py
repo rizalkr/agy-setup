@@ -15,7 +15,6 @@ CORE_SKILLS = (
     "graphify",
     "lean-code",
     "read-only-agent",
-    "security-audit",
     "skill-router",
 )
 

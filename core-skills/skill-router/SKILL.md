@@ -3,10 +3,10 @@ name: skill-router
 description: >-
   Automatically routes tasks to specialized domain skills stored in
   ~/.gemini/skill-library/ across categories (backend, frontend, web-styles,
-  database, testing, devops, data-ai, docs-office). Activate this skill or read
+  motion-video, database, testing, security, devops, data-ai, docs-office). Activate this skill or read
   ~/.gemini/skill-library/INDEX.md whenever a task involves framework-specific
-  coding, web design styles/aesthetics, testing, database work, DevOps, data
-  processing, document generation, or copywriting.
+  coding, web design styles/aesthetics, motion graphics/video creation, testing, security audits or vulnerability reviews, database work, DevOps, data
+  processing, document generation, Google Colab/rclone workflows, or copywriting.
 ---
 
 # Global Skill Router

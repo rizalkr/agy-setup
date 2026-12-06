@@ -300,15 +300,31 @@ class GuardianAndIndexerTests(unittest.TestCase):
             self.assertEqual(last_compact, 2)
             self.assertEqual(latest_tokens, 12_000)
 
-    def test_rebuild_index_renders_all_42_skills(self) -> None:
+    def test_rebuild_index_renders_all_64_skills(self) -> None:
         rendered = indexer_mod.build_index()
-        self.assertIn("Total indexed skills: 42.", rendered)
-        self.assertIn("## web-styles (21)", rendered)
+        self.assertIn("Total indexed skills: 64.", rendered)
+        self.assertIn("## web-styles (23)", rendered)
+        self.assertIn("## motion-video (16)", rendered)
+        self.assertIn("## security (1)", rendered)
+        self.assertIn("## docs-office (4)", rendered)
+        self.assertIn("## data-ai (6)", rendered)
         self.assertIn("`fastapi-pydantic-v2`", rendered)
         self.assertIn("`laravel13-specialist`", rendered)
         self.assertIn("`frontend-design`", rendered)
         self.assertIn("`minimal`", rendered)
         self.assertIn("`neobrutalism`", rendered)
+        self.assertIn("`remotion-video`", rendered)
+        self.assertIn("`short-form-video`", rendered)
+        self.assertIn("`explainer-video`", rendered)
+        self.assertIn("`security-audit`", rendered)
+        self.assertIn("`marketplace-anti-slop-studio`", rendered)
+        self.assertIn("`canvas-design`", rendered)
+        self.assertIn("`conversion-copywriting`", rendered)
+        self.assertIn("`copy-editing`", rendered)
+        self.assertIn("`remotion-best-practices`", rendered)
+        self.assertIn("`playwright-recording`", rendered)
+        self.assertIn("`video-shotcraft`", rendered)
+        self.assertIn("`colab-rclone-hybrid`", rendered)
 
 
 class TokenStatsTests(unittest.TestCase):
