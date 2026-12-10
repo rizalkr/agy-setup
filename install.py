@@ -20,6 +20,11 @@ CORE_SKILLS = (
     "skill-router",
 )
 
+HOOK_SCRIPTS = {
+    "context-guardian": "context-guardian.py",
+    "graphify-nudge": "graphify-nudge.py",
+}
+
 
 def prune_non_core_skills(skills_dir: Path, prune_all: bool = False) -> None:
     """Remove DataCloud auto-injected skills, and optionally non-core entries."""
@@ -296,6 +301,40 @@ def apply_settings_merge(
             pass
 
 
+def ensure_symlink(link_path: Path, target_path: Path) -> None:
+    """Create or update a POSIX symlink, backing up any non-symlink path first."""
+    if os.name == "nt":
+        return
+    if link_path.is_symlink():
+        try:
+            if link_path.resolve() == target_path.resolve():
+                return
+        except OSError:
+            pass
+        link_path.unlink()
+    elif link_path.exists():
+        backup = link_path.with_name(f"{link_path.name}.bak")
+        if backup.is_dir() and not backup.is_symlink():
+            shutil.rmtree(backup)
+        elif backup.exists() or backup.is_symlink():
+            backup.unlink()
+        shutil.move(str(link_path), str(backup))
+    link_path.symlink_to(target_path)
+
+
+def sync_t3_antigravity_hooks(home_dir: Path, gemini_dir: Path) -> None:
+    """Symlink hooks.json and hooks/ into existing T3 Code Antigravity provider dirs."""
+    t3_providers = home_dir / ".t3/userdata/providers/antigravity"
+    if os.name == "nt" or not t3_providers.is_dir():
+        return
+    for provider_dir in sorted(t3_providers.iterdir()):
+        cfg_dir = provider_dir / "config"
+        if not provider_dir.is_dir() or not cfg_dir.is_dir():
+            continue
+        ensure_symlink(cfg_dir / "hooks.json", gemini_dir / "config/hooks.json")
+        ensure_symlink(cfg_dir / "hooks", gemini_dir / "config/hooks")
+
+
 def install_setup(
     argv: list[str] | None = None,
     home_dir: Path | None = None,
@@ -377,10 +416,13 @@ def install_setup(
     prune_non_core_skills(gemini_dir / "config/skills", prune_all=args.prune_skills)
     copy_dir_contents(resolved_repo / "skill-library", gemini_dir / "skill-library")
 
-    hook_script = gemini_dir / "config/hooks/context-guardian.py"
-    shutil.copy2(resolved_repo / "hooks/context-guardian.py", hook_script)
-    if os.name != "nt":
-        hook_script.chmod(0o755)
+    installed_hooks: dict[str, Path] = {}
+    for hook_name, script_name in HOOK_SCRIPTS.items():
+        hook_script = gemini_dir / "config/hooks" / script_name
+        shutil.copy2(resolved_repo / "hooks" / script_name, hook_script)
+        if os.name != "nt":
+            hook_script.chmod(0o755)
+        installed_hooks[hook_name] = hook_script
 
     hooks_json_target = gemini_dir / "config/hooks.json"
     hooks_repo_data = json.loads((resolved_repo / "hooks/hooks.json").read_text(encoding="utf-8"))
@@ -390,13 +432,19 @@ def install_setup(
         else ""
     )
     existing_hooks = json.loads(raw_hooks) if raw_hooks else {}
-    guardian_hook = hooks_repo_data["context-guardian"]
-    if os.name == "nt" or not shutil.which("python3"):
-        guardian_hook["PreInvocation"][0]["command"] = f'"{sys.executable}" "{hook_script}"'
-    existing_hooks["context-guardian"] = guardian_hook
+    use_explicit_python = os.name == "nt" or not shutil.which("python3")
+    for hook_name, hook_script in installed_hooks.items():
+        hook_cfg = hooks_repo_data.get(hook_name)
+        if not isinstance(hook_cfg, dict):
+            continue
+        pre_inv = hook_cfg.get("PreInvocation")
+        if use_explicit_python and isinstance(pre_inv, list) and pre_inv and isinstance(pre_inv[0], dict):
+            pre_inv[0]["command"] = f'"{sys.executable}" "{hook_script}"'
+        existing_hooks[hook_name] = hook_cfg
     hooks_json_target.write_text(json.dumps(existing_hooks, indent=2) + "\n", encoding="utf-8")
 
     write_preset_config(resolved_home, preset_name, preset_data)
+    sync_t3_antigravity_hooks(resolved_home, gemini_dir)
 
     ensure_empty_mcp(gemini_dir / "config/mcp_config.json")
     ensure_empty_mcp(gemini_dir / "antigravity/mcp_config.json")

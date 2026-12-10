@@ -27,6 +27,7 @@ def load_module(name: str, rel_path: str):
 install_mod = load_module("agy_install", "install.py")
 sync_mod = load_module("agy_sync", "sync.py")
 guardian_mod = load_module("agy_guardian", "hooks/context-guardian.py")
+graphify_nudge_mod = load_module("agy_graphify_nudge", "hooks/graphify-nudge.py")
 indexer_mod = load_module("agy_indexer", "skill-library/rebuild-index.py")
 token_stats_mod = load_module("agy_token_stats", "agy-token-stats.py")
 
@@ -209,6 +210,27 @@ class InstallTests(unittest.TestCase):
                 self.assertTrue(launcher.is_symlink())
                 self.assertEqual(launcher.resolve(), installed_script.resolve())
 
+    def test_install_symlinks_hooks_into_t3_antigravity_providers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            provider_cfg = home / ".t3/userdata/providers/antigravity/prov-1/config"
+            provider_cfg.mkdir(parents=True, exist_ok=True)
+
+            install_mod.install_setup(argv=[], home_dir=home, repo_dir=REPO_ROOT)
+
+            hooks_json = home / ".gemini/config/hooks.json"
+            hooks_dir = home / ".gemini/config/hooks"
+            hooks_data = json.loads(hooks_json.read_text(encoding="utf-8"))
+            self.assertIn("context-guardian", hooks_data)
+            self.assertIn("graphify-nudge", hooks_data)
+            self.assertTrue((hooks_dir / "graphify-nudge.py").is_file())
+
+            if os.name != "nt":
+                self.assertTrue((provider_cfg / "hooks.json").is_symlink())
+                self.assertEqual((provider_cfg / "hooks.json").resolve(), hooks_json.resolve())
+                self.assertTrue((provider_cfg / "hooks").is_symlink())
+                self.assertEqual((provider_cfg / "hooks").resolve(), hooks_dir.resolve())
+
 
 class SyncTests(unittest.TestCase):
     def test_sync_normalizes_hooks_json_and_preserves_custom_skills(self) -> None:
@@ -299,6 +321,73 @@ class GuardianAndIndexerTests(unittest.TestCase):
             self.assertEqual(total, 4)
             self.assertEqual(last_compact, 2)
             self.assertEqual(latest_tokens, 12_000)
+
+    def test_resolve_transcript_supports_gemini_home_acp(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            gemini_home = root / "t3-provider"
+            conv_id = "conv-acp-1"
+            transcript = (
+                gemini_home
+                / "antigravity-acp/brain"
+                / conv_id
+                / ".system_generated/logs/transcript.jsonl"
+            )
+            transcript.parent.mkdir(parents=True, exist_ok=True)
+            transcript.write_text('{"step_index":0}\n', encoding="utf-8")
+
+            resolved = guardian_mod.resolve_transcript(
+                {"conversationId": conv_id}, home, gemini_home=gemini_home
+            )
+            self.assertEqual(resolved, transcript)
+
+    def test_graphify_nudge_fires_once_at_invocation_zero(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            ws = root / "workspace"
+            graph = ws / "graphify-out/graph.json"
+            graph.parent.mkdir(parents=True, exist_ok=True)
+            graph.write_text("{}", encoding="utf-8")
+
+            # Follow-up model call in same turn must not nudge
+            self.assertEqual(
+                graphify_nudge_mod.run_nudge(
+                    home_dir=home,
+                    payload={"invocationNum": 1, "workspacePaths": [str(ws)], "conversationId": "c1"},
+                ),
+                {},
+            )
+
+            # First invocation in conversation with graph.json emits injectSteps
+            first = graphify_nudge_mod.run_nudge(
+                home_dir=home,
+                payload={"invocationNum": 0, "workspacePaths": [str(ws)], "conversationId": "c1"},
+            )
+            self.assertIn("injectSteps", first)
+            msg = first["injectSteps"][0]["systemMessage"]["systemMessage"]
+            self.assertIn("graphify query", msg)
+
+            # Second turn in same conversation is debounced
+            self.assertEqual(
+                graphify_nudge_mod.run_nudge(
+                    home_dir=home,
+                    payload={"invocationNum": 0, "workspacePaths": [str(ws)], "conversationId": "c1"},
+                ),
+                {},
+            )
+
+            # Workspace without graph.json emits nothing
+            empty_ws = root / "no-graph"
+            empty_ws.mkdir()
+            self.assertEqual(
+                graphify_nudge_mod.run_nudge(
+                    home_dir=home,
+                    payload={"invocationNum": 0, "workspacePaths": [str(empty_ws)], "conversationId": "c2"},
+                ),
+                {},
+            )
 
     def test_rebuild_index_renders_all_64_skills(self) -> None:
         rendered = indexer_mod.build_index()

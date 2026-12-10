@@ -18,7 +18,10 @@ CORE_SKILLS = (
     "skill-router",
 )
 
-PORTABLE_GUARDIAN_CMD = "python3 ~/.gemini/config/hooks/context-guardian.py"
+PORTABLE_HOOK_SCRIPTS = {
+    "context-guardian": "context-guardian.py",
+    "graphify-nudge": "graphify-nudge.py",
+}
 
 
 def replace_dir_contents(
@@ -42,18 +45,23 @@ def replace_dir_contents(
 
 
 def sync_hooks_json(hooks_json_src: Path, hooks_json_dst: Path) -> None:
-    """Sync only the context-guardian hook with a portable POSIX command."""
+    """Sync repo-managed PreInvocation hooks with portable POSIX commands."""
     if not hooks_json_src.is_file():
         return
     data = json.loads(hooks_json_src.read_text(encoding="utf-8"))
-    guardian = data.get("context-guardian")
-    if not isinstance(guardian, dict):
+    synced: dict[str, dict] = {}
+    for hook_name, script_name in PORTABLE_HOOK_SCRIPTS.items():
+        hook_cfg = data.get(hook_name)
+        if not isinstance(hook_cfg, dict):
+            continue
+        pre_inv = hook_cfg.get("PreInvocation")
+        if isinstance(pre_inv, list) and pre_inv and isinstance(pre_inv[0], dict):
+            pre_inv[0]["command"] = f"python3 ~/.gemini/config/hooks/{script_name}"
+        synced[hook_name] = hook_cfg
+    if not synced:
         return
-    pre_inv = guardian.get("PreInvocation")
-    if isinstance(pre_inv, list) and pre_inv and isinstance(pre_inv[0], dict):
-        pre_inv[0]["command"] = PORTABLE_GUARDIAN_CMD
     hooks_json_dst.write_text(
-        json.dumps({"context-guardian": guardian}, indent=2) + "\n",
+        json.dumps(synced, indent=2) + "\n",
         encoding="utf-8",
     )
 
@@ -72,9 +80,10 @@ def sync_setup(home_dir: Path | None = None, repo_dir: Path | None = None) -> No
     replace_dir_contents(core_skills_src, resolved_repo / "core-skills", only_names=CORE_SKILLS)
     replace_dir_contents(gemini_dir / "skill-library", resolved_repo / "skill-library")
 
-    hook_src = gemini_dir / "config/hooks/context-guardian.py"
-    if hook_src.is_file():
-        shutil.copy2(hook_src, resolved_repo / "hooks/context-guardian.py")
+    for script_name in PORTABLE_HOOK_SCRIPTS.values():
+        hook_src = gemini_dir / "config/hooks" / script_name
+        if hook_src.is_file():
+            shutil.copy2(hook_src, resolved_repo / "hooks" / script_name)
     sync_hooks_json(gemini_dir / "config/hooks.json", resolved_repo / "hooks/hooks.json")
 
     subprocess.run([sys.executable, str(resolved_repo / "skill-library/rebuild-index.py")], check=True)

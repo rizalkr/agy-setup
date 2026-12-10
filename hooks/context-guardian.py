@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -42,7 +43,9 @@ def load_thresholds(home_dir: Path) -> dict:
     return thresholds
 
 
-def resolve_transcript(payload: dict, home_dir: Path) -> Path | None:
+def resolve_transcript(
+    payload: dict, home_dir: Path, gemini_home: Path | None = None
+) -> Path | None:
     """Resolve transcript.jsonl from payload or conversationId brain directory."""
     raw_path = payload.get("transcriptPath")
     if isinstance(raw_path, str) and raw_path:
@@ -52,19 +55,31 @@ def resolve_transcript(payload: dict, home_dir: Path) -> Path | None:
 
     conv_id = payload.get("conversationId")
     if isinstance(conv_id, str) and conv_id:
-        for product in ("antigravity-cli", "antigravity", "antigravity-ide"):
-            candidate = (
-                home_dir
-                / ".gemini"
-                / product
-                / "brain"
-                / conv_id
-                / ".system_generated"
-                / "logs"
-                / "transcript.jsonl"
-            )
-            if candidate.is_file():
-                return candidate
+        roots: list[Path] = []
+        env_gemini = gemini_home or (
+            Path(os.environ["GEMINI_HOME"]).expanduser()
+            if os.environ.get("GEMINI_HOME")
+            else None
+        )
+        if env_gemini is not None:
+            roots.append(env_gemini)
+        default_gemini = home_dir / ".gemini"
+        if default_gemini not in roots:
+            roots.append(default_gemini)
+
+        for root in roots:
+            for product in ("antigravity-acp", "antigravity-cli", "antigravity", "antigravity-ide"):
+                candidate = (
+                    root
+                    / product
+                    / "brain"
+                    / conv_id
+                    / ".system_generated"
+                    / "logs"
+                    / "transcript.jsonl"
+                )
+                if candidate.is_file():
+                    return candidate
     return None
 
 
